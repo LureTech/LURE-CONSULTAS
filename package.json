@@ -1,0 +1,14 @@
+{
+  "name": "lure-consultas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Consulta de crédito por CNPJ (PWA): negativações, score, processos, PGFN e dados públicos",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "senha": "node senha.js"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}
