@@ -20,3 +20,19 @@ create index if not exists consultas_cnpj_idx on public.consultas (cnpj);
 
 alter table public.consultas enable row level security;
 revoke all on public.consultas from anon, authenticated;
+
+-- Quem fez cada consulta (e-mail da pessoa logada).
+alter table public.consultas add column if not exists usuario text;
+
+-- Equipe: pessoas que podem entrar no app. A senha fica só como hash (scrypt).
+-- O administrador principal vem do .env e só ganha uma linha aqui se trocar a senha pelo app.
+create table if not exists public.usuarios (
+  email       text primary key check (email = lower(email)),
+  nome        text,
+  senha_hash  text not null,
+  admin       boolean not null default false,
+  criado_em   timestamptz not null default now()
+);
+
+alter table public.usuarios enable row level security;
+revoke all on public.usuarios from anon, authenticated;

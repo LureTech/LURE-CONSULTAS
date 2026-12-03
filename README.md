@@ -39,14 +39,18 @@ O arquivo `.env` tem três configurações:
 
 - `LOGIN_EMAIL`, `LOGIN_SENHA_HASH`, `SESSAO_SEGREDO`: o login do app (veja abaixo).
 
-## Login
+## Login e equipe
 
-Ninguém vê nem consulta nada sem entrar. O login fica salvo por 30 dias no aparelho, e o botão de sair fica no rodapé do menu.
+Ninguém vê nem consulta nada sem entrar. O login fica salvo por 30 dias no aparelho.
 
-- O e-mail fica em `LOGIN_EMAIL`. A senha não fica escrita em lugar nenhum: o `.env` guarda só um hash dela.
-- Para trocar a senha, rode `node senha.js "nova senha"`, cole a linha gerada no `.env` e reinicie o servidor.
-- Trocar `SESSAO_SEGREDO` desloga todos os aparelhos.
+- O **administrador principal** vem do `.env`: `LOGIN_EMAIL` + `LOGIN_SENHA_HASH`. O nome dele vem de `LOGIN_NOME`, que por padrão é "Lure Digital Equipe". Para gerar o hash de uma senha: `node senha.js "senha"`.
+- No rodapé do menu fica o **perfil**. Por ele você abre as **Configurações**:
+  - **Meu perfil:** muda o nome de exibição e troca a própria senha (pede a senha atual).
+  - **Equipe** (só administradores): adiciona pessoas com e-mail e senha, troca a senha de quem esqueceu e remove o acesso. Depois de criar ou trocar uma senha, aparece um botão para copiar o acesso e mandar para a pessoa.
+- Trocar a senha desloga a pessoa dos outros aparelhos. Remover uma pessoa corta o acesso na hora.
+- As pessoas ficam na tabela `usuarios` do Supabase. Sem o Supabase, ficam em `data/usuarios.json`. Na Vercel, cadastrar pessoas exige o Supabase.
 - Depois de 8 senhas erradas em 15 minutos, o IP fica bloqueado por 15 minutos.
+- Trocar `SESSAO_SEGREDO` desloga todo mundo.
 
 ### Modo demonstração
 

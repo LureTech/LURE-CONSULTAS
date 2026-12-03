@@ -24,33 +24,45 @@ const NA_VERCEL = !!process.env.VERCEL;
 const ARQUIVO_LOCAL = !NA_VERCEL;
 
 // ---------- Login ----------
-// LOGIN_EMAIL e LOGIN_SENHA_HASH ficam no .env. Para trocar a senha: node senha.js "nova senha"
+// O administrador principal vem do .env (LOGIN_EMAIL + LOGIN_SENHA_HASH). As outras pessoas são
+// cadastradas pelas Configurações do app e ficam no Supabase (ou em data/usuarios.json sem banco).
 const LOGIN_EMAIL = (process.env.LOGIN_EMAIL || '').trim().toLowerCase();
 const LOGIN_HASH = (process.env.LOGIN_SENHA_HASH || '').trim();
+const LOGIN_NOME = (process.env.LOGIN_NOME || 'Lure Digital Equipe').trim();
 const SEGREDO = (process.env.SESSAO_SEGREDO || '').trim() || crypto.randomBytes(32).toString('hex');
 const SESSAO_DIAS = 30;
 const loginLigado = !!(LOGIN_EMAIL && LOGIN_HASH);
 
-function senhaConfere(senha) {
-  const [alg, sal, hash] = LOGIN_HASH.split('$');
+function hashSenha(senha) {
+  const sal = crypto.randomBytes(16).toString('hex');
+  return `scrypt$${sal}$${crypto.scryptSync(String(senha), sal, 64).toString('hex')}`;
+}
+function senhaConfere(hashGuardado, senha) {
+  const [alg, sal, hash] = String(hashGuardado || '').split('$');
   if (alg !== 'scrypt' || !sal || !hash) return false;
   const calc = crypto.scryptSync(String(senha), sal, 64);
   const esperado = Buffer.from(hash, 'hex');
   return esperado.length === calc.length && crypto.timingSafeEqual(calc, esperado);
 }
+// A sessão leva uma "versão" da senha: trocar a senha derruba as sessões antigas daquela pessoa.
+const versaoSenha = (h) => crypto.createHash('sha256').update(String(h || '')).digest('base64url').slice(0, 12);
 const assinar = (txt) => crypto.createHmac('sha256', SEGREDO).update(txt).digest('base64url');
-function criarSessao(email) {
-  const corpo = Buffer.from(JSON.stringify({ email, exp: Date.now() + SESSAO_DIAS * 864e5 })).toString('base64url');
+function criarSessao(u) {
+  const corpo = Buffer.from(JSON.stringify({ email: u.email, v: versaoSenha(u.senha_hash), exp: Date.now() + SESSAO_DIAS * 864e5 })).toString('base64url');
   return `${corpo}.${assinar(corpo)}`;
 }
-function lerSessao(req) {
+async function lerSessao(req) {
   const m = /(?:^|;\s*)lc_sessao=([^;]+)/.exec(req.headers.cookie || '');
   if (!m) return null;
   const [corpo, ass] = m[1].split('.');
   if (!corpo || !ass) return null;
   const a = Buffer.from(ass), b = Buffer.from(assinar(corpo));
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-  try { const s = JSON.parse(Buffer.from(corpo, 'base64url').toString()); return s.exp > Date.now() && s.email === LOGIN_EMAIL ? s : null; } catch { return null; }
+  let s; try { s = JSON.parse(Buffer.from(corpo, 'base64url').toString()); } catch { return null; }
+  if (!(s.exp > Date.now())) return null;
+  const u = await acharUsuario(s.email);
+  if (!u || versaoSenha(u.senha_hash) !== s.v) return null;
+  return publico(u);
 }
 const https = (req) => /https/i.test(req.headers['x-forwarded-proto'] || '') || !!req.socket.encrypted;
 const cookie = (req, valor, maxAge) => `lc_sessao=${valor}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${https(req) ? '; Secure' : ''}`;
@@ -227,7 +239,7 @@ async function sb(caminho, { method = 'GET', body, prefer } = {}) {
     return txt ? JSON.parse(txt) : null;
   } finally { clearTimeout(t); }
 }
-const linha = (i) => ({ cnpj: i.cnpj, nome: i.nome, data: i.data, nivel: i.nivel, modo: i.modo, custo: i.custo || 0, resultados: i.resultados || {} });
+const linha = (i) => ({ cnpj: i.cnpj, nome: i.nome, data: i.data, nivel: i.nivel, modo: i.modo, custo: i.custo || 0, usuario: i.usuario || null, resultados: i.resultados || {} });
 const doBanco = (l) => ({ ...l, custo: Number(l.custo) || 0, data: new Date(l.data).toISOString() });
 
 // Manda para o banco tudo o que está no arquivo e ainda não está lá (ignora repetidos).
@@ -277,6 +289,85 @@ async function excluirHistorico(cnpj) {
   return removidas;
 }
 
+// ---------- Usuários ----------
+const USERS_FILE = path.join(DATA_DIR, 'usuarios.json');
+const normEmail = (e) => String(e || '').trim().toLowerCase();
+const emailValido = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+const publico = (u) => ({ email: u.email, nome: u.nome || u.email.split('@')[0], admin: !!u.admin, principal: u.email === LOGIN_EMAIL, criado_em: u.criado_em || null });
+let cacheUsuarios = null, cacheEm = 0;
+const limparCache = () => { cacheUsuarios = null; };
+
+async function carregarUsuarios() {
+  if (cacheUsuarios && Date.now() - cacheEm < 30e3) return cacheUsuarios;
+  let l = [];
+  if (bancoLigado) l = await sb('usuarios?select=email,nome,senha_hash,admin,criado_em&order=criado_em.asc');
+  else if (ARQUIVO_LOCAL) {
+    try { l = JSON.parse(fs.readFileSync(USERS_FILE, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  }
+  cacheUsuarios = l; cacheEm = Date.now();
+  return l;
+}
+function gravarUsuariosArquivo(l) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const tmp = USERS_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(l, null, 2));
+  fs.renameSync(tmp, USERS_FILE);
+}
+const semOndeGuardar = () => !bancoLigado && !ARQUIVO_LOCAL;
+// O administrador do .env vale enquanto não tiver um cadastro próprio (que nasce quando ele troca a senha pelo app).
+const doEnv = () => ({ email: LOGIN_EMAIL, nome: LOGIN_NOME, senha_hash: LOGIN_HASH, admin: true });
+async function acharUsuario(email) {
+  email = normEmail(email);
+  if (!email) return null;
+  let l = [];
+  try { l = await carregarUsuarios(); } catch (e) { console.error('  ⚠  Não leu os usuários:', e.message); }
+  return l.find((u) => u.email === email) || (loginLigado && email === LOGIN_EMAIL ? doEnv() : null);
+}
+async function listarUsuarios() {
+  const l = await carregarUsuarios();
+  const todos = loginLigado && !l.some((u) => u.email === LOGIN_EMAIL) ? [doEnv(), ...l] : l;
+  return todos.map(publico);
+}
+async function criarUsuario({ nome, email, senha, admin }) {
+  email = normEmail(email); nome = String(nome || '').trim().slice(0, 80);
+  if (!emailValido(email)) throw Object.assign(new Error('E-mail inválido.'), { status: 400 });
+  if (String(senha || '').length < 6) throw Object.assign(new Error('A senha precisa ter pelo menos 6 caracteres.'), { status: 400 });
+  if (await acharUsuario(email)) throw Object.assign(new Error('Já existe uma pessoa com esse e-mail.'), { status: 409 });
+  if (semOndeGuardar()) throw Object.assign(new Error('Configure o Supabase para cadastrar pessoas.'), { status: 503 });
+  const u = { email, nome: nome || null, senha_hash: hashSenha(senha), admin: !!admin, criado_em: new Date().toISOString() };
+  if (bancoLigado) await sb('usuarios', { method: 'POST', body: u, prefer: 'return=minimal' });
+  else gravarUsuariosArquivo([...(await carregarUsuarios()), u]);
+  limparCache();
+  return publico(u);
+}
+async function atualizarUsuario(email, campos) {
+  email = normEmail(email);
+  const atual = await acharUsuario(email);
+  if (!atual) throw Object.assign(new Error('Pessoa não encontrada.'), { status: 404 });
+  if (semOndeGuardar()) throw Object.assign(new Error('Configure o Supabase para alterar cadastros.'), { status: 503 });
+  const novo = { ...atual, ...campos };
+  const lista = await carregarUsuarios();
+  const guardado = lista.some((u) => u.email === email);
+  if (bancoLigado) {
+    if (guardado) await sb(`usuarios?email=eq.${encodeURIComponent(email)}`, { method: 'PATCH', body: campos, prefer: 'return=minimal' });
+    else await sb('usuarios', { method: 'POST', body: { ...novo, criado_em: new Date().toISOString() }, prefer: 'return=minimal' });
+  } else {
+    gravarUsuariosArquivo(guardado ? lista.map((u) => (u.email === email ? novo : u)) : [...lista, { ...novo, criado_em: new Date().toISOString() }]);
+  }
+  limparCache();
+  return publico(novo);
+}
+async function removerUsuario(email, quem) {
+  email = normEmail(email);
+  if (email === quem.email) throw Object.assign(new Error('Você não pode remover a si mesmo.'), { status: 400 });
+  if (email === LOGIN_EMAIL) throw Object.assign(new Error('O administrador principal não pode ser removido.'), { status: 400 });
+  const lista = await carregarUsuarios();
+  if (!lista.some((u) => u.email === email)) throw Object.assign(new Error('Pessoa não encontrada.'), { status: 404 });
+  if (bancoLigado) await sb(`usuarios?email=eq.${encodeURIComponent(email)}`, { method: 'DELETE', prefer: 'return=minimal' });
+  else gravarUsuariosArquivo(lista.filter((u) => u.email !== email));
+  limparCache();
+}
+
 // ---------- Servidor ----------
 function json(res, status, obj) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); }
 function lerBody(req) {
@@ -290,9 +381,9 @@ function lerBody(req) {
     req.on('end', () => { try { resolve(JSON.parse(d || '{}')); } catch { resolve({}); } });
   });
 }
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.webp': 'image/webp' };
 
-async function consultar(req, res) {
+async function consultar(req, res, eu) {
   const body = await lerBody(req);
   const cnpj = limparCnpj(body.cnpj);
   if (!cnpjValido(cnpj)) return json(res, 400, { erro: 'CNPJ inválido. Confira os 14 dígitos.' });
@@ -326,7 +417,7 @@ async function consultar(req, res) {
   const custo = Object.values(resultados).reduce((s, r) => s + (r.custo || 0), 0);
   const item = {
     cnpj, nome: cad.data?.razao_social || null, data: new Date().toISOString(), nivel: nivelRisco(resultados),
-    custo: Math.round(custo * 100) / 100, modo: modo(), resultados,
+    custo: Math.round(custo * 100) / 100, modo: modo(), usuario: eu?.email || null, resultados,
   };
   if (Object.values(resultados).some((r) => r.ok)) {
     try { await salvarHistorico(item); } catch (e) { console.error('Histórico não salvo:', e.message); }
@@ -343,23 +434,69 @@ async function rotas(req, res) {
     const ip = ipDe(req);
     if (bloqueado(ip)) return json(res, 429, { erro: 'Muitas tentativas. Aguarde 15 minutos.' });
     const { email, senha } = await lerBody(req);
-    if (!loginLigado || String(email || '').trim().toLowerCase() !== LOGIN_EMAIL || !senhaConfere(senha || '')) {
+    const u = await acharUsuario(email);
+    if (!u || !senhaConfere(u.senha_hash, senha || '')) {
       errou(ip); await new Promise((r) => setTimeout(r, 600));
       return json(res, 401, { erro: 'E-mail ou senha incorretos.' });
     }
     tentativas.delete(ip);
-    res.setHeader('Set-Cookie', cookie(req, criarSessao(LOGIN_EMAIL), SESSAO_DIAS * 86400));
-    return json(res, 200, { ok: true, email: LOGIN_EMAIL });
+    res.setHeader('Set-Cookie', cookie(req, criarSessao(u), SESSAO_DIAS * 86400));
+    return json(res, 200, { ok: true, usuario: publico(u) });
   }
   if (url.pathname === '/api/logout' && req.method === 'POST') {
     res.setHeader('Set-Cookie', cookie(req, '', 0));
     return json(res, 200, { ok: true });
   }
-  if (url.pathname.startsWith('/api/')) {
-    if (!loginLigado) return json(res, 503, { erro: 'Login não configurado no servidor (.env).' });
-    const sessao = lerSessao(req);
-    if (!sessao) return json(res, 401, { erro: 'Faça login para continuar.' });
-    if (url.pathname === '/api/me') return json(res, 200, { email: sessao.email });
+  if (!url.pathname.startsWith('/api/')) return estatico(req, res, url);
+
+  const eu = await lerSessao(req);
+  if (!eu) return json(res, 401, { erro: 'Faça login para continuar.' });
+  const falhou = (e) => json(res, e.status || 500, { erro: e.message });
+
+  // --- Meu perfil ---
+  if (url.pathname === '/api/me' && req.method === 'GET') return json(res, 200, eu);
+  if (url.pathname === '/api/me' && req.method === 'PUT') {
+    const { nome } = await lerBody(req);
+    try { return json(res, 200, await atualizarUsuario(eu.email, { nome: String(nome || '').trim().slice(0, 80) || null })); } catch (e) { return falhou(e); }
+  }
+  if (url.pathname === '/api/me/senha' && req.method === 'PUT') {
+    const { atual, nova } = await lerBody(req);
+    const u = await acharUsuario(eu.email);
+    if (!senhaConfere(u.senha_hash, atual || '')) return json(res, 400, { erro: 'A senha atual está errada.' });
+    if (String(nova || '').length < 6) return json(res, 400, { erro: 'A nova senha precisa ter pelo menos 6 caracteres.' });
+    try {
+      await atualizarUsuario(eu.email, { senha_hash: hashSenha(nova) });
+      // Continua logado neste aparelho; os outros aparelhos saem.
+      res.setHeader('Set-Cookie', cookie(req, criarSessao(await acharUsuario(eu.email)), SESSAO_DIAS * 86400));
+      return json(res, 200, { ok: true });
+    } catch (e) { return falhou(e); }
+  }
+
+  // --- Equipe (só administrador) ---
+  if (url.pathname === '/api/usuarios' || url.pathname.startsWith('/api/usuarios/')) {
+    if (!eu.admin) return json(res, 403, { erro: 'Só administradores podem gerenciar a equipe.' });
+    const partes = url.pathname.split('/').slice(3).map(decodeURIComponent); // [email, 'senha'?]
+    try {
+      if (!partes.length && req.method === 'GET') return json(res, 200, await listarUsuarios());
+      if (!partes.length && req.method === 'POST') return json(res, 201, await criarUsuario(await lerBody(req)));
+      if (partes.length === 2 && partes[1] === 'senha' && req.method === 'PUT') {
+        const { senha } = await lerBody(req);
+        if (String(senha || '').length < 6) return json(res, 400, { erro: 'A senha precisa ter pelo menos 6 caracteres.' });
+        return json(res, 200, await atualizarUsuario(partes[0], { senha_hash: hashSenha(senha) }));
+      }
+      if (partes.length === 1 && req.method === 'PUT') {
+        const { nome, admin } = await lerBody(req);
+        const campos = {};
+        if (nome !== undefined) campos.nome = String(nome || '').trim().slice(0, 80) || null;
+        if (admin !== undefined) {
+          if (normEmail(partes[0]) === LOGIN_EMAIL || normEmail(partes[0]) === eu.email) return json(res, 400, { erro: 'Não dá para tirar o seu próprio acesso de administrador.' });
+          campos.admin = !!admin;
+        }
+        return json(res, 200, await atualizarUsuario(partes[0], campos));
+      }
+      if (partes.length === 1 && req.method === 'DELETE') { await removerUsuario(partes[0], eu); return json(res, 200, { ok: true }); }
+    } catch (e) { return falhou(e); }
+    return json(res, 404, { erro: 'Rota não encontrada' });
   }
 
   if (url.pathname === '/api/historico' && req.method === 'DELETE') {
@@ -378,20 +515,22 @@ async function rotas(req, res) {
     const item = await obterHistorico(alvo);
     return item ? json(res, 200, item) : json(res, 404, { erro: 'Não encontrado' });
   }
-  if (url.pathname === '/api/consulta' && req.method === 'POST') return consultar(req, res);
+  if (url.pathname === '/api/consulta' && req.method === 'POST') return consultar(req, res, eu);
 
-  if (req.method === 'GET') {
-    const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
-    const file = path.normalize(path.join(PUBLIC_DIR, rel));
-    if (!file.startsWith(PUBLIC_DIR + path.sep)) return json(res, 403, { erro: 'Proibido' });
-    return fs.readFile(file, (err, buf) => {
-      if (err) return json(res, 404, { erro: 'Não encontrado' });
-      const headers = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' };
-      if (rel === 'sw.js') headers['Cache-Control'] = 'no-cache';
-      res.writeHead(200, headers); res.end(buf);
-    });
-  }
-  json(res, 405, { erro: 'Método não permitido' });
+  json(res, 404, { erro: 'Rota não encontrada' });
+}
+
+function estatico(req, res, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { erro: 'Método não permitido' });
+  const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
+  const file = path.normalize(path.join(PUBLIC_DIR, rel));
+  if (!file.startsWith(PUBLIC_DIR + path.sep)) return json(res, 403, { erro: 'Proibido' });
+  fs.readFile(file, (err, buf) => {
+    if (err) return json(res, 404, { erro: 'Não encontrado' });
+    const headers = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' };
+    if (rel === 'sw.js') headers['Cache-Control'] = 'no-cache';
+    res.writeHead(200, headers); res.end(buf);
+  });
 }
 
 const server = http.createServer((req, res) => {
@@ -412,7 +551,7 @@ if (require.main === module) server.listen(PORT, () => {
   else console.log('  ✓  Chave de PRODUÇÃO Dabra: cada CNPJ consultado é cobrado');
   if (bancoLigado) sincronizar().then((n) => console.log(`  ✓  Banco Supabase ligado (${n} consulta(s) do arquivo conferidas)`)).catch((e) => console.log('  ⚠  Banco Supabase com erro:', e.message));
   else console.log('  ·  Banco Supabase desligado: histórico só no arquivo data/historico.json');
-  if (!loginLigado) console.log('  ⚠  LOGIN NÃO CONFIGURADO: defina LOGIN_EMAIL e LOGIN_SENHA_HASH no .env (o app fica bloqueado).');
+  if (!loginLigado) console.log('  ⚠  ADMINISTRADOR NÃO CONFIGURADO: defina LOGIN_EMAIL e LOGIN_SENHA_HASH no .env.');
   if (!TRANSPARENCIA_KEY) console.log('  ·  Sanções CGU desligadas (configure TRANSPARENCIA_API_KEY, é gratuita)');
   console.log('');
 });

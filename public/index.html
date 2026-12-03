@@ -188,8 +188,12 @@
   tr:last-child td { border-bottom: 0; }
   td.r, th.r { text-align: right; white-space: nowrap; }
   td .s { display: block; color: var(--subtle); font-size: 11.5px; }
-  .limpo { display: flex; align-items: center; gap: 8px; color: var(--ok); font-weight: 500; }
-  .limpo svg { width: 15px; height: 15px; }
+  .vazio-ok { min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 28px 16px; }
+  .vo-ic { position: relative; width: 64px; height: 64px; border-radius: 50%; background: var(--ok-bg); color: var(--ok); display: flex; align-items: center; justify-content: center; margin-bottom: 16px; box-shadow: 0 0 0 8px rgba(4,120,87,.035); }
+  .vo-ic svg { width: 30px; height: 30px; }
+  .vazio-ok b { font-size: 19px; font-weight: 600; letter-spacing: -.3px; color: var(--ok); }
+  .vazio-ok small { margin-top: 6px; max-width: 360px; font-size: 14px; line-height: 1.5; color: var(--text-2); }
+  .vazio-ok em { margin-top: 14px; font-style: normal; font-size: 12px; color: var(--subtle); }
   .nota { color: var(--subtle); font-size: 12px; margin-top: 8px; }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; }
   .tag { background: var(--surface-2); border-radius: 6px; padding: 3px 8px; font-size: 12px; }
@@ -211,10 +215,95 @@
   .btn.pri:hover { background: #262626; }
   .btn.perigo { flex: 0 0 auto !important; padding: 0 10px; color: var(--risco); }
   .btn.perigo:hover { background: var(--risco-bg); border-color: #FCA5A5; }
-  .sb-foot .usuario { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sb-foot .sair { flex-shrink: 0; width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; }
-  .sb-foot .sair:hover { background: var(--surface-2); color: var(--text); }
-  .sb-foot .sair svg { width: 15px; height: 15px; }
+  /* ---------- Perfil (rodapé do menu) ---------- */
+  .sb-foot { position: relative; padding: 8px; display: block; }
+  .perfil { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px; border: 0; border-radius: 12px; background: none; text-align: left; transition: background .12s; }
+  .perfil:hover, .perfil[aria-expanded="true"] { background: var(--surface-2); }
+  .pf-t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+  .pf-t b { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pf-t small { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pf-seta { width: 14px; height: 14px; color: var(--subtle); flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; font-size: 12.5px; font-weight: 600; letter-spacing: .3px; color: #fff; background: #0A0A0A; }
+  .avatar img { width: 68%; height: auto; display: block; }
+  .avatar.grande { width: 64px; height: 64px; font-size: 22px; }
+  .pf-menu { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 4px); z-index: 30; padding: 6px; border-radius: 14px; background: var(--bg); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); animation: pf-abre .14s ease; }
+  @keyframes pf-abre { from { opacity: 0; transform: translateY(4px); } }
+  .pf-menu-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--hairline); }
+  .pf-papel { font-size: 11px; color: var(--muted); }
+  .pf-menu button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 9px; background: none; font-size: 13.5px; color: var(--text); text-align: left; }
+  .pf-menu button:hover { background: var(--surface-2); }
+  .pf-menu button svg { width: 16px; height: 16px; color: var(--muted); }
+  .pf-menu .pf-sair { color: var(--risco); } .pf-menu .pf-sair svg { color: var(--risco); }
+
+  /* ---------- Configurações ---------- */
+  .cfg-fundo { position: fixed; inset: 0; z-index: 80; background: rgba(10,10,10,.32); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 24px; animation: cfg-fundo .15s ease; }
+  @keyframes cfg-fundo { from { opacity: 0; } }
+  .cfg { width: 100%; max-width: 640px; max-height: min(760px, 100%); display: flex; flex-direction: column; background: var(--bg); border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0,0,0,.35); overflow: hidden; animation: cfg-abre .2s cubic-bezier(.2,.8,.2,1); }
+  @keyframes cfg-abre { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+  .cfg-cab { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 6px 24px; }
+  .cfg-cab h2 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.4px; }
+  .cfg-fechar { width: 34px; height: 34px; border: 0; border-radius: 10px; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; }
+  .cfg-fechar:hover { background: var(--surface-2); color: var(--text); }
+  .cfg-fechar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .cfg-abas { display: flex; gap: 4px; padding: 8px 20px 0; border-bottom: 1px solid var(--hairline); }
+  .cfg-abas button { display: inline-flex; align-items: center; gap: 7px; padding: 10px 12px 11px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; font-size: 13.5px; font-weight: 500; color: var(--muted); }
+  .cfg-abas button:hover { color: var(--text); }
+  .cfg-abas button.on { color: var(--text); border-bottom-color: var(--text); font-weight: 600; }
+  .cfg-abas svg { width: 16px; height: 16px; }
+  .cfg-corpo { flex: 1; overflow-y: auto; padding: 22px 24px 26px; }
+  .cfg-eu { display: flex; align-items: center; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--hairline); }
+  .cfg-eu b { display: block; font-size: 17px; font-weight: 600; letter-spacing: -.3px; }
+  .cfg-eu small { display: block; font-size: 13px; color: var(--muted); }
+  .cfg-tag { display: inline-block; margin-top: 6px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
+  .cfg-bloco { display: flex; flex-direction: column; gap: 12px; padding: 20px 0; }
+  .cfg-bloco + .cfg-bloco { border-top: 1px solid var(--hairline); }
+  .cfg-bloco h3, .cfg-eq-topo h3 { margin: 0; font-size: 14.5px; font-weight: 600; }
+  .cfg-ajuda { margin: -6px 0 0; font-size: 12.5px; color: var(--muted); }
+  .cfg label { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--text-2); }
+  .cfg input:not([type="checkbox"]) { height: 40px; border: 1px solid var(--border-strong); border-radius: 10px; padding: 0 12px; font: inherit; font-size: 14.5px; background: var(--bg); outline: none; min-width: 0; }
+  .cfg input:focus { border-color: var(--text); }
+  .cfg .btn { height: 40px; border-radius: 10px; padding: 0 16px; font-size: 13.5px; justify-content: center; }
+  .cfg .btn svg { width: 15px; height: 15px; }
+  .cfg-bloco > .btn { align-self: flex-start; }
+  .cfg-linha { display: flex; gap: 8px; } .cfg-linha input { flex: 1; }
+  .cfg-senha { display: flex; gap: 8px; } .cfg-senha input { flex: 1; font-family: var(--mono) !important; font-size: 14px !important; }
+  .cfg-check { flex-direction: row !important; align-items: flex-start; gap: 10px !important; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px; cursor: pointer; }
+  .cfg-check input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: #0A0A0A; }
+  .cfg-check b { display: block; font-size: 13.5px; color: var(--text); font-weight: 600; }
+  .cfg-check small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+  .cfg-msg { min-height: 0; font-size: 13px; } .cfg-msg:empty { display: none; }
+  .cfg-msg.erro { color: var(--risco); } .cfg-msg.ok { color: var(--ok); }
+  .cfg-acoes { display: flex; justify-content: flex-end; gap: 8px; }
+  .cfg-eq-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .cfg-eq-topo .cfg-ajuda { margin: 2px 0 0; }
+  .cfg-nova { margin-top: 16px; padding: 18px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--bg-elev); }
+  .cfg-nova + .cfg-credencial, .cfg-credencial { margin-top: 16px; }
+  .cfg-credencial { padding: 14px 16px; border-radius: 14px; background: var(--ok-bg); border: 1px solid rgba(4,120,87,.18); font-size: 13px; }
+  .cfg-credencial b { color: var(--ok); }
+  .cfg-credencial .cred { margin: 8px 0 10px; font-family: var(--mono); font-size: 13px; line-height: 1.7; color: var(--text); }
+  .cfg-lista { margin-top: 16px; border: 1px solid var(--border-strong); border-radius: 14px; overflow: hidden; }
+  .pessoa { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+  .pessoa + .pessoa, .pessoa + .troca, .troca + .pessoa { border-top: 1px solid var(--hairline); }
+  .pessoa .pt { flex: 1; min-width: 0; }
+  .pessoa .pt b { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13.5px; font-weight: 600; }
+  .pessoa .pt small { display: block; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pessoa .selo-p { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
+  .pessoa .selo-p.adm { background: #0A0A0A; color: #fff; }
+  .pessoa .pa { display: flex; gap: 6px; flex-shrink: 0; }
+  .pessoa .pa .btn { height: 32px; padding: 0 10px; font-size: 12.5px; }
+  .pessoa .pa .btn.perigo { color: var(--risco); }
+  .troca { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; background: var(--bg-elev); }
+  .troca span { width: 100%; font-size: 12.5px; color: var(--muted); }
+  .troca input { flex: 1; min-width: 140px; font-family: var(--mono) !important; font-size: 14px !important; }
+  @media (max-width: 640px) {
+    .cfg-fundo { padding: 0; align-items: flex-end; }
+    .cfg { max-width: none; max-height: 94dvh; border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+    .cfg-corpo { padding: 18px 18px 24px; }
+    .cfg-eq-topo { flex-direction: column; } .cfg-eq-topo .btn { width: 100%; }
+    .pessoa { flex-wrap: wrap; } .pessoa .pa { width: 100%; padding-left: 46px; }
+    .cfg-acoes .btn, .cfg-linha .btn, .pessoa .pa .btn { flex: 1; }
+    .cfg-bloco > .btn { align-self: stretch; }
+  }
   /* ---------- Login (mesma casca do Lure GPT: escura sempre) ---------- */
   body.deslogado .app { visibility: hidden; }
   body.deslogado { background: #0A0A0A; }
@@ -510,6 +599,8 @@
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6M14 11v6"/></symbol>
   <symbol id="i-sair" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></symbol>
+  <symbol id="i-config" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-whats" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
 </svg>
 
@@ -524,7 +615,18 @@
     <button class="instalar" id="btnInstalar"><svg class="i"><use href="#i-down"/></svg>Instalar aplicativo</button>
     <div class="ios-dica" id="iosDica">Para instalar no iPhone: toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</div>
     <div class="sb-lista" id="hist"></div>
-    <div class="sb-foot"><span id="modo"></span><span class="usuario" id="usuario"></span><button class="sair" id="btnSair" title="Sair"><svg class="i"><use href="#i-sair"/></svg></button></div>
+    <div class="sb-foot">
+      <button class="perfil" id="btnPerfil" aria-haspopup="menu" aria-expanded="false">
+        <span class="avatar" id="perfilAvatar"></span>
+        <span class="pf-t"><b id="perfilNome"></b><small id="perfilEmail"></small></span>
+        <svg class="i pf-seta" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+      </button>
+      <div class="pf-menu" id="menuPerfil" role="menu" hidden>
+        <div class="pf-menu-topo"><span id="modo"></span><span class="pf-papel" id="perfilPapel"></span></div>
+        <button role="menuitem" id="btnConfig"><svg class="i"><use href="#i-config"/></svg>Configurações</button>
+        <button role="menuitem" id="btnSair" class="pf-sair"><svg class="i"><use href="#i-sair"/></svg>Sair</button>
+      </div>
+    </div>
   </aside>
 
   <div class="main">
@@ -565,6 +667,59 @@
   <div class="opts">
     <span id="infoModo">Crédito, processos, dívidas e dados públicos da empresa</span>
     <span class="dica-enter">Enter para consultar</span>
+  </div>
+</div>
+<div class="cfg-fundo" id="config" hidden>
+  <div class="cfg" role="dialog" aria-modal="true" aria-labelledby="cfgTitulo">
+    <header class="cfg-cab">
+      <h2 id="cfgTitulo">Configurações</h2>
+      <button class="cfg-fechar" id="cfgFechar" aria-label="Fechar"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </header>
+    <nav class="cfg-abas">
+      <button class="on" data-cfg="perfil"><svg class="i"><use href="#i-user"/></svg>Meu perfil</button>
+      <button data-cfg="equipe" id="cfgAbaEquipe"><svg class="i"><use href="#i-users"/></svg>Equipe</button>
+    </nav>
+    <div class="cfg-corpo">
+      <section data-cfg-pane="perfil">
+        <div class="cfg-eu">
+          <span class="avatar grande" id="cfgAvatar"></span>
+          <div><b id="cfgNome"></b><small id="cfgEmail"></small><span class="cfg-tag" id="cfgPapel"></span></div>
+        </div>
+        <form class="cfg-bloco" id="formNome">
+          <h3>Nome de exibição</h3>
+          <div class="cfg-linha"><input id="cfgNomeInput" maxlength="80" placeholder="Seu nome"><button class="btn pri" type="submit">Salvar</button></div>
+        </form>
+        <form class="cfg-bloco" id="formMinhaSenha">
+          <h3>Trocar minha senha</h3>
+          <p class="cfg-ajuda">Os outros aparelhos onde você está logado vão sair.</p>
+          <label>Senha atual<input type="password" id="msAtual" autocomplete="current-password" required></label>
+          <label>Nova senha<input type="password" id="msNova" autocomplete="new-password" minlength="6" required></label>
+          <label>Repita a nova senha<input type="password" id="msNova2" autocomplete="new-password" minlength="6" required></label>
+          <div class="cfg-msg" id="msMsg"></div>
+          <button class="btn pri" type="submit">Trocar senha</button>
+        </form>
+      </section>
+
+      <section data-cfg-pane="equipe" hidden>
+        <div class="cfg-eq-topo">
+          <div><h3>Equipe</h3><p class="cfg-ajuda" id="eqConta"></p></div>
+          <button class="btn pri" id="btnAddPessoa"><svg class="i"><use href="#i-plus"/></svg>Adicionar pessoa</button>
+        </div>
+        <form class="cfg-bloco cfg-nova" id="formPessoa" hidden>
+          <h3>Nova pessoa</h3>
+          <label>Nome<input id="npNome" maxlength="80" placeholder="Nome da pessoa"></label>
+          <label>E-mail<input id="npEmail" type="email" placeholder="pessoa@empresa.com" required autocomplete="off"></label>
+          <label>Senha
+            <span class="cfg-senha"><input id="npSenha" type="text" minlength="6" required autocomplete="off" placeholder="Mínimo 6 caracteres"><button type="button" class="btn" data-gerar="npSenha">Gerar</button></span>
+          </label>
+          <label class="cfg-check"><input type="checkbox" id="npAdmin"><span><b>Administrador</b><small>Pode adicionar pessoas e trocar senhas</small></span></label>
+          <div class="cfg-msg" id="npMsg"></div>
+          <div class="cfg-acoes"><button type="button" class="btn" id="npCancelar">Cancelar</button><button class="btn pri" type="submit">Adicionar</button></div>
+        </form>
+        <div class="cfg-credencial" id="credencial" hidden></div>
+        <div class="cfg-lista" id="eqLista"></div>
+      </section>
+    </div>
   </div>
 </div>
 <div class="login" id="login" hidden>
@@ -805,7 +960,7 @@ function sec(icone, tit, sub, corpo, aberto) {
   return `<details class="sec" ${aberto ? 'open' : ''}><summary><span class="ic">${ic(icone)}</span><span class="tt">${tit}<small>${sub}</small></span>${ic('chev', 'i chev')}</summary><div class="bd">${corpo}</div></details>`;
 }
 const falha = (x) => x.pulada ? `<p class="nota">Esta consulta não foi realizada.</p>` : `<div class="erro">Não foi possível consultar: ${esc(x.erro || 'erro desconhecido')}</div>`;
-const limpo = (t) => `<div class="limpo">${ic('circle-check')}${t}</div>`;
+const limpo = (titulo, detalhe, extra = '') => `<div class="vazio-ok"><span class="vo-ic">${ic('circle-check')}</span><b>${titulo}</b>${detalhe ? `<small>${detalhe}</small>` : ''}${extra}</div>`;
 const kv = (k, v, full) => `<div class="kv ${full ? 'full' : ''}"><div class="k">${k}</div><div class="v">${v}</div></div>`;
 
 function tabelaGenerica(lista) {
@@ -816,7 +971,7 @@ function tabelaGenerica(lista) {
 
 function renderNeg(a) {
   if (!a.ok) return falha(a);
-  if (!a.consta) return limpo(`${esc(a.status || 'Não consta pendência')} — nenhuma negativação, protesto ou cheque sem fundo.`);
+  if (!a.consta) return limpo('Nome limpo', 'Nenhuma negativação, protesto ou cheque sem fundo.');
   let h = `<div class="grid">${kv('Situação', `<b style="color:var(--risco)">${esc(a.status || 'Consta pendência')}</b>`)}${kv('Total em pendências', `<b class="num">${brl(a.total)}</b>`)}</div>`;
   if (a.n.negativacoes.length) {
     h += `<h5>Negativações · ${a.n.negativacoes.length}</h5><div class="tbl"><table><tr><th>Credor</th><th>Motivo</th><th>Ocorrência</th><th>Situação</th><th class="r">Valor</th></tr>`;
@@ -849,7 +1004,7 @@ function renderScore(s) {
 
 function renderProc(p) {
   if (!p.ok) return falha(p);
-  if (!p.total) return limpo('Nenhum processo judicial encontrado.');
+  if (!p.total) return limpo('Nenhum processo judicial', 'Não foi encontrado nenhum processo em nome desta empresa.');
   const d = p.d;
   let h = `<div class="grid">${kv('Total de processos', `<b class="num">${p.total}</b>`)}${kv('Valor total como réu', `<b class="num">${brl(p.valorReu)}</b>`)}${kv('Como réu', `<span class="num" style="color:${p.reu ? 'var(--atencao)' : 'inherit'}">${p.reu}</span>`)}${kv('Como autor · indeterminado', `<span class="num">${p.autor} · ${p.indet}</span>`)}</div>`;
   const areas = arr(d.areasDireito);
@@ -868,7 +1023,7 @@ function renderProc(p) {
 function renderPgfn(p) {
   if (!p.ok) return falha(p);
   const d = p.d;
-  if (!p.deve) return limpo(`${dash(/^(string|number|boolean)$/.test(d.status) ? 'Nada consta' : d.status || 'Nada consta')} — sem dívida ativa em cobrança na PGFN.`) + `<p class="nota">Débitos parcelados ou regularizados não aparecem nesta consulta.</p>`;
+  if (!p.deve) return limpo('Nada consta na PGFN', 'Sem dívida ativa em cobrança com a União.', '<em>Débitos parcelados ou regularizados não aparecem nesta consulta.</em>');
   let h = `<div class="grid">${kv('Total da dívida', `<b style="color:var(--risco)" class="num">${brl(d.totalDivida)}</b>`)}${kv('Situação', dash(d.status))}${kv('Tributário', brl(d.totalTributario))}${kv('Previdenciário', brl(d.totalPrevidenciario))}</div>`;
   if (arr(d.naturezas).length) {
     h += `<h5>Inscrições em dívida ativa · ${d.naturezas.length}</h5><div class="tbl"><table><tr><th>Inscrição</th><th>Tipo / receita</th><th>Situação</th><th>Inscrita em</th><th class="r">Valor</th></tr>`;
@@ -945,7 +1100,7 @@ function renderSancoes(s) {
   if (!s.ok) return falha(s);
   const listas = [['ceis', 'CEIS: empresas inidôneas e suspensas'], ['cnep', 'CNEP: empresas punidas (Lei Anticorrupção)'], ['cepim', 'CEPIM: entidades impedidas'], ['leniencia', 'Acordos de leniência']];
   const total = listas.reduce((n, [k]) => n + arr(s.data[k]).length, 0);
-  if (!total) return limpo('Nenhuma sanção no CEIS, CNEP, CEPIM ou em acordos de leniência.') + (s.parcial ? '<p class="nota">Algumas listas não responderam.</p>' : '');
+  if (!total) return limpo('Nenhuma sanção', 'Nada no CEIS, CNEP, CEPIM ou em acordos de leniência.', s.parcial ? '<em>Algumas listas não responderam.</em>' : '');
   return listas.filter(([k]) => arr(s.data[k]).length).map(([k, t]) => `<h5>${t} · ${s.data[k].length}</h5><div class="tbl"><table><tr><th>Sanção</th><th>Órgão</th><th>Período</th></tr>${s.data[k].map((x) => `<tr><td>${dash(pick(x, 'tipoSancao.descricaoResumida', 'tipoSancao.descricaoPortal', 'motivo', 'situacaoAcordo'))}<span class="s">${dash(pick(x, 'fundamentacao.0.descricao', 'textoPublicacao', 'numeroProcesso'))}</span></td><td>${dash(pick(x, 'orgaoSancionador.nome', 'orgaoSuperior.nome', 'orgaoResponsavel'))}</td><td>${fmtData(pick(x, 'dataInicioSancao', 'dataInicioAcordo', 'dataReferencia'))}<span class="s">até ${fmtData(pick(x, 'dataFimSancao', 'dataFimAcordo'))}</span>${pick(x, 'valorMulta') ? `<span class="s">Multa ${brl(pick(x, 'valorMulta'))}</span>` : ''}</td></tr>`).join('')}</table></div>`).join('');
 }
 
@@ -1245,16 +1400,157 @@ $('#formLogin').addEventListener('submit', async (e) => {
   finally { bt.disabled = false; bt.querySelector('span').textContent = 'Entrar'; }
 });
 $('#btnSair').addEventListener('click', async () => {
+  menuPerfil(false);
   if (!confirm('Sair do Lure Consultas?')) return;
+  fecharConfig(); EU = null;
   await fetch('/api/logout', { method: 'POST' }).catch(() => {});
   HIST = []; renderHistorico(); resCorpo.innerHTML = ''; mostrar('vazio'); menu(false); mostrarLogin();
+});
+
+// ---------- perfil e configurações ----------
+let EU = null;
+const CORES = ['#0F766E', '#7C3AED', '#B45309', '#BE185D', '#1D4ED8', '#4D7C0F', '#9F1239', '#0369A1'];
+function avatar(u) {
+  if (u.principal) return '<img src="/lure-logo-branco.png" alt="">';
+  const n = (u.nome || u.email || '?').trim().split(/\s+/);
+  return esc(((n[0]?.[0] || '') + (n.length > 1 ? n[n.length - 1][0] : '')).toUpperCase() || '?');
+}
+function corAvatar(u) {
+  if (u.principal) return '#0A0A0A';
+  let h = 0; for (const c of u.email) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return CORES[h % CORES.length];
+}
+function pintarAvatar(el, u) { el.innerHTML = avatar(u); el.style.background = corAvatar(u); }
+function mostrarEu() {
+  pintarAvatar($('#perfilAvatar'), EU); pintarAvatar($('#cfgAvatar'), EU);
+  $('#perfilNome').textContent = EU.nome; $('#perfilEmail').textContent = EU.email;
+  $('#cfgNome').textContent = EU.nome; $('#cfgEmail').textContent = EU.email;
+  $('#cfgNomeInput').value = EU.nome || '';
+  const papel = EU.admin ? 'Administrador' : 'Membro da equipe';
+  $('#perfilPapel').textContent = papel; $('#cfgPapel').textContent = papel;
+  $('#cfgAbaEquipe').hidden = !EU.admin;
+}
+
+// Menu do perfil
+function menuPerfil(abrir) {
+  $('#menuPerfil').hidden = !abrir;
+  $('#btnPerfil').setAttribute('aria-expanded', String(abrir));
+}
+$('#btnPerfil').addEventListener('click', (e) => { e.stopPropagation(); menuPerfil($('#menuPerfil').hidden); });
+document.addEventListener('click', (e) => { if (!e.target.closest('.sb-foot')) menuPerfil(false); });
+$('#btnConfig').addEventListener('click', () => { menuPerfil(false); menu(false); abrirConfig('perfil'); });
+
+// Janela de configurações
+function abrirConfig(aba) {
+  $('#config').hidden = false;
+  $('#credencial').hidden = true;
+  trocarCfg(aba);
+}
+function fecharConfig() { $('#config').hidden = true; }
+function trocarCfg(aba) {
+  if (aba === 'equipe' && !EU?.admin) aba = 'perfil';
+  document.querySelectorAll('.cfg-abas button').forEach((b) => b.classList.toggle('on', b.dataset.cfg === aba));
+  document.querySelectorAll('[data-cfg-pane]').forEach((p) => (p.hidden = p.dataset.cfgPane !== aba));
+  if (aba === 'equipe') carregarEquipe();
+}
+$('#cfgFechar').addEventListener('click', fecharConfig);
+$('#config').addEventListener('click', (e) => { if (e.target.id === 'config') fecharConfig(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#config').hidden) fecharConfig(); });
+document.querySelectorAll('.cfg-abas button').forEach((b) => b.addEventListener('click', () => trocarCfg(b.dataset.cfg)));
+
+async function enviar(url, metodo, corpo) {
+  const r = await api(url, { method: metodo, headers: { 'Content-Type': 'application/json' }, body: corpo && JSON.stringify(corpo) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.erro || 'Não foi possível salvar');
+  return d;
+}
+const aviso = (el, txt, tipo) => { el.textContent = txt; el.className = 'cfg-msg ' + (tipo || ''); };
+const gerarSenha = () => { const c = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789'; const v = crypto.getRandomValues(new Uint32Array(10)); return [...v].map((x) => c[x % c.length]).join(''); };
+
+// Meu perfil
+$('#formNome').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try { EU = { ...EU, ...(await enviar('/api/me', 'PUT', { nome: $('#cfgNomeInput').value })) }; mostrarEu(); toast('Nome atualizado'); }
+  catch (err) { if (err.message !== 'login') toast(err.message); }
+});
+$('#formMinhaSenha').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const m = $('#msMsg');
+  if ($('#msNova').value !== $('#msNova2').value) return aviso(m, 'As duas senhas novas não são iguais.', 'erro');
+  try {
+    await enviar('/api/me/senha', 'PUT', { atual: $('#msAtual').value, nova: $('#msNova').value });
+    e.target.reset(); aviso(m, 'Senha trocada.', 'ok');
+  } catch (err) { if (err.message !== 'login') aviso(m, err.message, 'erro'); }
+});
+
+// Equipe
+let EQUIPE = [];
+async function carregarEquipe() {
+  $('#eqLista').innerHTML = '<div class="pessoa"><span class="pt"><small>Carregando…</small></span></div>';
+  try { EQUIPE = await (await api('/api/usuarios')).json(); } catch { return; }
+  renderEquipe();
+}
+function renderEquipe() {
+  $('#eqConta').textContent = `${EQUIPE.length} ${EQUIPE.length === 1 ? 'pessoa tem' : 'pessoas têm'} acesso ao app`;
+  $('#eqLista').innerHTML = EQUIPE.map((u) => {
+    const eu = u.email === EU.email;
+    return `<div class="pessoa" data-email="${esc(u.email)}">
+      <span class="avatar" style="background:${corAvatar(u)}">${avatar(u)}</span>
+      <span class="pt"><b>${esc(u.nome)}${eu ? '<span class="selo-p">Você</span>' : ''}${u.admin ? '<span class="selo-p adm">Admin</span>' : ''}</b><small>${esc(u.email)}</small></span>
+      <span class="pa">${eu ? '' : `<button class="btn" data-trocar="${esc(u.email)}">Trocar senha</button>${u.principal ? '' : `<button class="btn perigo" data-remover="${esc(u.email)}">Remover</button>`}`}</span>
+    </div>`;
+  }).join('');
+}
+$('#btnAddPessoa').addEventListener('click', () => { $('#formPessoa').hidden = false; $('#credencial').hidden = true; aviso($('#npMsg'), ''); $('#npSenha').value = gerarSenha(); $('#npNome').focus(); });
+$('#npCancelar').addEventListener('click', () => { $('#formPessoa').reset(); $('#formPessoa').hidden = true; });
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-gerar]'); if (b) document.getElementById(b.dataset.gerar).value = gerarSenha(); });
+
+function mostrarCredencial(titulo, email, senha) {
+  const txt = `Acesso ao Lure Consultas\nEndereço: ${location.origin}\nE-mail: ${email}\nSenha: ${senha}`;
+  const c = $('#credencial');
+  c.innerHTML = `<b>${esc(titulo)}</b><div class="cred">E-mail: ${esc(email)}<br>Senha: ${esc(senha)}</div><button class="btn" id="copiarCred">${ic('copy')}Copiar para enviar</button>`;
+  c.hidden = false;
+  $('#copiarCred').onclick = async () => { await navigator.clipboard.writeText(txt); toast('Acesso copiado. É só mandar para a pessoa'); };
+}
+$('#formPessoa').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const dados = { nome: $('#npNome').value, email: $('#npEmail').value, senha: $('#npSenha').value, admin: $('#npAdmin').checked };
+  try {
+    await enviar('/api/usuarios', 'POST', dados);
+    e.target.reset(); e.target.hidden = true;
+    mostrarCredencial('Pessoa adicionada. Envie o acesso para ela:', dados.email.trim().toLowerCase(), dados.senha);
+    carregarEquipe();
+  } catch (err) { if (err.message !== 'login') aviso($('#npMsg'), err.message, 'erro'); }
+});
+$('#eqLista').addEventListener('click', async (e) => {
+  const tr = e.target.closest('[data-trocar]'), rm = e.target.closest('[data-remover]'), ok = e.target.closest('[data-salvar-senha]'), cancela = e.target.closest('[data-cancelar-troca]');
+  if (tr) {
+    $('#eqLista').querySelectorAll('.troca').forEach((x) => x.remove());
+    const linha = tr.closest('.pessoa');
+    linha.insertAdjacentHTML('afterend', `<form class="troca" data-salvar-form="${esc(tr.dataset.trocar)}"><span>Nova senha para ${esc(tr.dataset.trocar)}. A pessoa sai dos aparelhos onde está logada.</span><input id="trSenha" value="${gerarSenha()}" minlength="6" required autocomplete="off"><button type="button" class="btn" data-gerar="trSenha">Gerar</button><button type="button" class="btn" data-cancelar-troca>Cancelar</button><button class="btn pri" data-salvar-senha>Salvar</button></form>`);
+    $('#trSenha').select();
+  }
+  if (cancela) cancela.closest('.troca').remove();
+  if (rm) {
+    if (!confirm(`Remover ${rm.dataset.remover}? A pessoa perde o acesso na hora.`)) return;
+    try { await enviar('/api/usuarios/' + encodeURIComponent(rm.dataset.remover), 'DELETE'); toast('Pessoa removida'); carregarEquipe(); }
+    catch (err) { if (err.message !== 'login') toast(err.message); }
+  }
+});
+$('#eqLista').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = e.target.dataset.salvarForm, senha = $('#trSenha').value;
+  try {
+    await enviar('/api/usuarios/' + encodeURIComponent(email) + '/senha', 'PUT', { senha });
+    e.target.remove(); mostrarCredencial('Senha trocada. Envie o novo acesso:', email, senha);
+  } catch (err) { if (err.message !== 'login') toast(err.message); }
 });
 
 async function iniciar() {
   mostrar('vazio');
   let me;
   try { me = await (await api('/api/me')).json(); } catch { return; }
-  $('#usuario').textContent = me.email || '';
+  EU = me; mostrarEu();
   try { STATUS = await (await api('/api/status')).json(); } catch {}
   $('#modo').innerHTML = { demo: '<span class="pill demo">Demonstração</span>', teste: '<span class="pill teste">Modo teste</span>', producao: '<span class="pill prod"><span class="dot ok"></span>Online</span>' }[STATUS.modo] || '';
   if (STATUS.modo === 'demo') $('#infoModo').textContent = 'Modo demonstração: dados de crédito fictícios';
