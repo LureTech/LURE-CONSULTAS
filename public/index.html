@@ -194,6 +194,11 @@
   .vazio-ok b { font-size: 19px; font-weight: 600; letter-spacing: -.3px; color: var(--ok); }
   .vazio-ok small { margin-top: 6px; max-width: 360px; font-size: 14px; line-height: 1.5; color: var(--text-2); }
   .vazio-ok em { margin-top: 14px; font-style: normal; font-size: 12px; color: var(--subtle); }
+  .vazio-ok > .btn { margin-top: 16px; }
+  .vazio-ok.neutro .vo-ic { background: var(--surface-2); color: var(--muted); box-shadow: 0 0 0 8px var(--surface-1); }
+  .vazio-ok.neutro b { color: var(--text); }
+  .vazio-ok.erro .vo-ic { background: var(--risco-bg); color: var(--risco); box-shadow: 0 0 0 8px rgba(220,38,38,.03); }
+  .vazio-ok.erro b { color: var(--risco); }
   .nota { color: var(--subtle); font-size: 12px; margin-top: 8px; }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; }
   .tag { background: var(--surface-2); border-radius: 6px; padding: 3px 8px; font-size: 12px; }
@@ -959,8 +964,10 @@ function analisar(r) {
 function sec(icone, tit, sub, corpo, aberto) {
   return `<details class="sec" ${aberto ? 'open' : ''}><summary><span class="ic">${ic(icone)}</span><span class="tt">${tit}<small>${sub}</small></span>${ic('chev', 'i chev')}</summary><div class="bd">${corpo}</div></details>`;
 }
-const falha = (x) => x.pulada ? `<p class="nota">Esta consulta não foi realizada.</p>` : `<div class="erro">Não foi possível consultar: ${esc(x.erro || 'erro desconhecido')}</div>`;
-const limpo = (titulo, detalhe, extra = '') => `<div class="vazio-ok"><span class="vo-ic">${ic('circle-check')}</span><b>${titulo}</b>${detalhe ? `<small>${detalhe}</small>` : ''}${extra}</div>`;
+const falha = (x) => x.pulada ? estado('neutro', 'alert', 'Consulta não realizada', 'Esta informação não foi consultada para este CNPJ.') : estado('erro', 'circle-x', 'Não foi possível consultar', esc(x.erro || 'Erro desconhecido'), '<em>Consultas com erro normalmente não são cobradas. Tente de novo em instantes.</em>');
+// Mensagem centralizada no painel: 'ok' (verde, nada consta), 'neutro' (cinza) ou 'erro' (vermelho).
+const estado = (tipo, icone, titulo, detalhe, extra = '') => `<div class="vazio-ok ${tipo}"><span class="vo-ic">${ic(icone)}</span><b>${titulo}</b>${detalhe ? `<small>${detalhe}</small>` : ''}${extra}</div>`;
+const limpo = (titulo, detalhe, extra) => estado('ok', 'circle-check', titulo, detalhe, extra);
 const kv = (k, v, full) => `<div class="kv ${full ? 'full' : ''}"><div class="k">${k}</div><div class="v">${v}</div></div>`;
 
 function tabelaGenerica(lista) {
@@ -1056,7 +1063,7 @@ function renderCad(d) {
 
 function renderSocios(d) {
   const qsa = arr(d.qsa);
-  if (!qsa.length) return `<div style="color:var(--muted)">A Receita não informa sócios para este CNPJ${/empres[aá]rio|individual|mei/i.test(d.natureza_juridica || '') ? ' (empresário individual ou MEI)' : ''}.</div>`;
+  if (!qsa.length) return estado('neutro', 'users', 'Sem sócios informados', `A Receita Federal não informa sócios para este CNPJ${/empres[aá]rio|individual|mei/i.test(d.natureza_juridica || '') ? ', porque é empresário individual ou MEI' : ''}.`);
   return `<div class="tbl"><table><tr><th>Sócio</th><th>Qualificação</th><th>Entrada</th></tr>${qsa.map((s) => {
     const pj = /^\d{14}$/.test(String(s.cnpj_cpf_do_socio || '').replace(/\D/g, ''));
     const rep = s.nome_representante_legal ? `<span class="s">Representante: ${esc(s.nome_representante_legal)}</span>` : '';
@@ -1096,7 +1103,7 @@ function renderLocal(loc, d) {
 
 const pick = (o, ...caminhos) => { for (const c of caminhos) { const v = c.split('.').reduce((x, k) => (x == null ? x : x[k]), o); if (v != null && v !== '') return v; } return null; };
 function renderSancoes(s) {
-  if (!s || s.semChave) return `<div style="color:var(--muted)">Consulta de sanções indisponível no momento. Você pode verificar direto no <a href="https://portaldatransparencia.gov.br/sancoes/consulta" target="_blank" rel="noopener" style="color:inherit">Portal da Transparência</a>.</div>`;
+  if (!s || s.semChave) return estado('neutro', 'ban', 'Consulta de sanções indisponível', 'Por enquanto, verifique direto no site do governo.', `<a class="btn" href="https://portaldatransparencia.gov.br/sancoes/consulta" target="_blank" rel="noopener">${ic('ext')}Abrir Portal da Transparência</a>`);
   if (!s.ok) return falha(s);
   const listas = [['ceis', 'CEIS: empresas inidôneas e suspensas'], ['cnep', 'CNEP: empresas punidas (Lei Anticorrupção)'], ['cepim', 'CEPIM: entidades impedidas'], ['leniencia', 'Acordos de leniência']];
   const total = listas.reduce((n, [k]) => n + arr(s.data[k]).length, 0);
@@ -1164,7 +1171,7 @@ function renderResultado(item, origem) {
     ['score', 'gauge', 'Score', nv.score, 'Score de crédito', !a.score.ok ? (a.score.pulada ? 'Não consultado' : 'erro na consulta') : `${a.score.valor ?? '—'} de 1000${a.score.faixa ? ` · ${esc(a.score.faixa)}` : ''}`, renderScore(a.score)],
     ['proc', 'scale', 'Processos', nv.proc, 'Processos judiciais', !a.proc.ok ? (a.proc.pulada ? 'Não consultado' : 'erro na consulta') : a.proc.total ? `${a.proc.total} processo(s) · ${a.proc.reu} como réu` : 'Nenhum processo', renderProc(a.proc)],
     ['pgfn', 'landmark', 'PGFN', nv.pgfn, 'Dívida com a União (PGFN)', !a.pgfn.ok ? (a.pgfn.pulada ? 'Não consultado' : 'erro na consulta') : a.pgfn.deve ? brl(a.pgfn.total) : 'Nada consta', renderPgfn(a.pgfn)],
-    ['sanc', 'ban', 'Sanções', nv.sanc, 'Sanções do governo federal', r.sancoes?.semChave || !r.sancoes ? 'Não configurado' : !r.sancoes.ok ? 'erro na consulta' : nSanc ? `${nSanc} registro(s)` : 'CEIS, CNEP, CEPIM e leniência', renderSancoes(r.sancoes)],
+    ['sanc', 'ban', 'Sanções', nv.sanc, 'Sanções do governo federal', r.sancoes?.semChave || !r.sancoes ? 'Indisponível' : !r.sancoes.ok ? 'erro na consulta' : nSanc ? `${nSanc} registro(s)` : 'CEIS, CNEP, CEPIM e leniência', renderSancoes(r.sancoes)],
     ['emp', 'building', 'Empresa', '', 'Dados cadastrais', a.cad ? 'Receita Federal' : 'erro na consulta', a.cad ? renderCad(cad) : falha(r.cadastro || {})],
     ...(a.cad ? [
       ['socios', 'users', `Sócios${arr(cad.qsa).length ? ` · ${cad.qsa.length}` : ''}`, '', 'Quadro societário', arr(cad.qsa).length ? `${cad.qsa.length} sócio(s) e administrador(es)` : 'Sem sócios informados', renderSocios(cad)],
