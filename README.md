@@ -101,6 +101,8 @@ O projeto já está pronto para a Vercel: as rotas `/api/*` rodam em `api/index.
    - Opcionais: `CONSULTAS_PAGAS`, `TRANSPARENCIA_API_KEY`. `PORT` não é usada lá.
 4. Faça o deploy e, em **Settings → Domains**, ligue o seu domínio. O HTTPS é automático, e o app já instala como aplicativo no celular.
 
+5. Abra `https://SEU-DOMINIO/api/saude` para conferir a configuração. Tem que aparecer `"ok": true` e `"banco": "ok"`. Essa rota não mostra nenhuma chave, só diz o que está ligado.
+
 Antes do primeiro deploy, rode o app uma vez no computador com o Supabase configurado. Assim o histórico que já existe no arquivo sobe para o banco.
 
 ## Publicar na VPS

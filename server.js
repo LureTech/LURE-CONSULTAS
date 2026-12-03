@@ -29,7 +29,9 @@ const ARQUIVO_LOCAL = !NA_VERCEL;
 const LOGIN_EMAIL = (process.env.LOGIN_EMAIL || '').trim().toLowerCase();
 const LOGIN_HASH = (process.env.LOGIN_SENHA_HASH || '').trim();
 const LOGIN_NOME = (process.env.LOGIN_NOME || 'Lure Digital Equipe').trim();
-const SEGREDO = (process.env.SESSAO_SEGREDO || '').trim() || crypto.randomBytes(32).toString('hex');
+const SEGREDO_ENV = (process.env.SESSAO_SEGREDO || '').trim();
+// Sem segredo fixo, cada servidor sorteia um: no PC funciona, mas na Vercel (vários servidores) o login cairia toda hora.
+const SEGREDO = SEGREDO_ENV || crypto.randomBytes(32).toString('hex');
 const SESSAO_DIAS = 30;
 const loginLigado = !!(LOGIN_EMAIL && LOGIN_HASH);
 
@@ -429,8 +431,23 @@ async function consultar(req, res, eu) {
 async function rotas(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);
 
+  // --- Diagnóstico (sem dados sensíveis): diz o que está configurado ---
+  if (url.pathname === '/api/saude' && req.method === 'GET') {
+    let banco = bancoLigado ? 'ok' : 'desligado';
+    if (bancoLigado) {
+      try { await sb('consultas?select=id&limit=1'); await sb('usuarios?select=email&limit=1'); }
+      catch (e) { banco = /42P01|does not exist|relation/i.test(e.message) ? 'faltam as tabelas (rode supabase/schema.sql)' : 'erro: ' + e.message.slice(0, 120); }
+    }
+    return json(res, 200, {
+      ok: loginLigado && (!NA_VERCEL || (!!SEGREDO_ENV && banco === 'ok')),
+      ambiente: NA_VERCEL ? 'vercel' : 'servidor', modo: modo(), login: loginLigado, segredoSessao: !!SEGREDO_ENV,
+      banco, historicoEmArquivo: ARQUIVO_LOCAL, consultasPagas: ATIVAS,
+    });
+  }
+
   // --- Login ---
   if (url.pathname === '/api/login' && req.method === 'POST') {
+    if (NA_VERCEL && !SEGREDO_ENV) return json(res, 503, { erro: 'Servidor sem SESSAO_SEGREDO configurado.' });
     const ip = ipDe(req);
     if (bloqueado(ip)) return json(res, 429, { erro: 'Muitas tentativas. Aguarde 15 minutos.' });
     const { email, senha } = await lerBody(req);
