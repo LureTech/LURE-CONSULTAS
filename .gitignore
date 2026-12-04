@@ -6,3 +6,5 @@ node_modules/
 .DS_Store
 *.tmp
 .github-token
+.vercel
+.env*.local
