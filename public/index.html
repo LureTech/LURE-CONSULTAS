@@ -74,6 +74,22 @@
   .dot.ok { background: var(--ok); } .dot.warn { background: var(--atencao); } .dot.bad { background: var(--risco); }
   .sb-vazio { font-size: 12px; color: var(--subtle); text-align: center; padding: 18px 8px; }
   .sb-foot { border-top: 1px solid var(--hairline); padding: 12px 16px; font-size: 11px; color: var(--subtle); display: flex; align-items: center; gap: 8px; }
+  /* Saldo de créditos */
+  .saldo { margin: 0 12px 10px; display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text); transition: .12s; }
+  .saldo[hidden] { display: none; }
+  button.saldo:hover { border-color: var(--border-strong); background: var(--surface-2); }
+  .saldo .sv { flex: 1; min-width: 0; }
+  .saldo small { display: block; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--subtle); font-weight: 600; }
+  .saldo b { display: block; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .saldo em { display: block; font-style: normal; font-size: 11.5px; color: var(--subtle); }
+  .saldo .dot { width: 9px; height: 9px; }
+  .saldo.baixo { border-color: rgba(202,138,4,.35); background: var(--atencao-bg); } .saldo.baixo em { color: var(--atencao); }
+  .saldo.acabou { border-color: rgba(220,38,38,.35); background: var(--risco-bg); } .saldo.acabou em, .saldo.acabou b { color: var(--risco); }
+  .saldo-chip { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; font: inherit; color: inherit; }
+  .saldo-chip b { font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .saldo-chip.baixo b { color: var(--atencao); } .saldo-chip.acabou b { color: var(--risco); }
+  .aviso-saldo { display: flex; gap: 10px; align-items: center; margin: 16px auto 0; max-width: 780px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(220,38,38,.3); background: var(--risco-bg); color: var(--risco); font-size: 13.5px; font-weight: 500; }
+  .aviso-saldo svg { width: 18px; height: 18px; flex-shrink: 0; }
   .pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 9px; font-size: 11.5px; font-weight: 600; }
   .pill.teste { background: var(--atencao-bg); color: var(--atencao); }
   .pill.prod { background: var(--ok-bg); color: var(--ok); }
@@ -620,6 +636,7 @@
     <button class="instalar" id="btnInstalar"><svg class="i"><use href="#i-down"/></svg>Instalar aplicativo</button>
     <div class="ios-dica" id="iosDica">Para instalar no iPhone: toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</div>
     <div class="sb-lista" id="hist"></div>
+    <button class="saldo" id="saldoCard" hidden></button>
     <div class="sb-foot">
       <button class="perfil" id="btnPerfil" aria-haspopup="menu" aria-expanded="false">
         <span class="avatar" id="perfilAvatar"></span>
@@ -671,6 +688,7 @@
   </form>
   <div class="opts">
     <span id="infoModo">Crédito, processos, dívidas e dados públicos da empresa</span>
+    <button type="button" class="saldo-chip" id="saldoChip" hidden></button>
     <span class="dica-enter">Enter para consultar</span>
   </div>
 </div>
@@ -682,6 +700,7 @@
     </header>
     <nav class="cfg-abas">
       <button class="on" data-cfg="perfil"><svg class="i"><use href="#i-user"/></svg>Meu perfil</button>
+      <button data-cfg="saldo" id="cfgAbaSaldo"><svg class="i"><use href="#i-receipt"/></svg>Créditos</button>
       <button data-cfg="equipe" id="cfgAbaEquipe"><svg class="i"><use href="#i-users"/></svg>Equipe</button>
     </nav>
     <div class="cfg-corpo">
@@ -702,6 +721,15 @@
           <label>Repita a nova senha<input type="password" id="msNova2" autocomplete="new-password" minlength="6" required></label>
           <div class="cfg-msg" id="msMsg"></div>
           <button class="btn pri" type="submit">Trocar senha</button>
+        </form>
+      </section>
+
+      <section data-cfg-pane="saldo" hidden>
+        <form class="cfg-bloco" id="formSaldo">
+          <h3>Saldo de créditos</h3>
+          <p class="cfg-ajuda">Informe o saldo que aparece na conta de créditos (hoje e a cada recarga). Daí em diante o app desconta sozinho o valor exato de cada consulta.</p>
+          <div class="cfg-linha"><input id="saldoInput" inputmode="decimal" placeholder="Ex.: 150,00" required><button class="btn pri" type="submit">Salvar saldo</button></div>
+          <div class="cfg-msg" id="saldoMsg"></div>
         </form>
       </section>
 
@@ -964,7 +992,7 @@ function analisar(r) {
 function sec(icone, tit, sub, corpo, aberto) {
   return `<details class="sec" ${aberto ? 'open' : ''}><summary><span class="ic">${ic(icone)}</span><span class="tt">${tit}<small>${sub}</small></span>${ic('chev', 'i chev')}</summary><div class="bd">${corpo}</div></details>`;
 }
-const falha = (x) => x.pulada ? estado('neutro', 'alert', 'Consulta não realizada', 'Esta informação não foi consultada para este CNPJ.') : estado('erro', 'circle-x', 'Não foi possível consultar', esc(x.erro || 'Erro desconhecido'), '<em>Consultas com erro normalmente não são cobradas. Tente de novo em instantes.</em>');
+const falha = (x) => x.semSaldo ? estado('erro', 'alert', 'Créditos esgotados', 'Esta informação não foi consultada porque os créditos acabaram. Fale com o administrador para recarregar.') : x.pulada ? estado('neutro', 'alert', 'Consulta não realizada', 'Esta informação não foi consultada para este CNPJ.') : estado('erro', 'circle-x', 'Não foi possível consultar', esc(x.erro || 'Erro desconhecido'), '<em>Consultas com erro normalmente não são cobradas. Tente de novo em instantes.</em>');
 // Mensagem centralizada no painel: 'ok' (verde, nada consta), 'neutro' (cinza) ou 'erro' (vermelho).
 const estado = (tipo, icone, titulo, detalhe, extra = '') => `<div class="vazio-ok ${tipo}"><span class="vo-ic">${ic(icone)}</span><b>${titulo}</b>${detalhe ? `<small>${detalhe}</small>` : ''}${extra}</div>`;
 const limpo = (titulo, detalhe, extra) => estado('ok', 'circle-check', titulo, detalhe, extra);
@@ -1251,7 +1279,7 @@ async function consultar(cnpj) {
   try {
     const res = await api('/api/consulta', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cnpj }) });
     if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.erro || 'Erro na consulta'); }
-    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = ''; let final = null;
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = ''; let final = null; let avisoSaldo = null;
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
@@ -1263,13 +1291,14 @@ async function consultar(cnpj) {
         const ev = JSON.parse(linha);
         if (ev.tipo === 'inicio') corpo.querySelector('.lista').innerHTML = ev.etapas.map((e) => `<div class="etapa esperando" data-etapa="${e.chave}"><span class="st"><span class="spin"></span></span>${esc(e.nome)}</div>`).join('');
         if (ev.tipo === 'etapa') { const el = corpo.querySelector(`[data-etapa="${ev.chave}"]`); if (el) { el.className = `etapa ${ev.ok ? 'feito' : 'falhou'}`; el.querySelector('.st').innerHTML = ic(ev.ok ? 'check' : 'x'); } }
-        if (ev.tipo === 'final') final = ev.item;
+        if (ev.tipo === 'final') { final = ev.item; if (ev.saldo) mostrarSaldo(ev.saldo); }
+        if (ev.tipo === 'aviso') avisoSaldo = ev.erro;
         if (ev.tipo === 'erro') throw new Error(ev.erro);
       }
     }
     if (!final) throw new Error('A resposta veio incompleta');
     await new Promise((r) => setTimeout(r, 250));
-    resCorpo.innerHTML = renderResultado(final);
+    resCorpo.innerHTML = (avisoSaldo ? `<div class="col"><div class="aviso-saldo">${ic('alert')}<span>${esc(avisoSaldo)}</span></div></div>` : '') + renderResultado(final);
     $('#area').scrollTop = 0;
     carregarHistorico(final.data);
   } catch (err) {
@@ -1285,6 +1314,7 @@ $('#form').addEventListener('submit', (e) => {
   e.preventDefault();
   const cnpj = $('#cnpj').value.replace(/\D/g, '');
   if (!cnpjValido(cnpj)) { toast('CNPJ inválido: confira os números'); return; }
+  if (STATUS.modo === 'producao' && SALDO?.acabou && !confirm('Os créditos acabaram: só os dados gratuitos (cadastro, sócios, endereço) vão aparecer. Consultar mesmo assim?')) return;
   $('#cnpj').value = ''; atualizarBotao(); $('#cnpj').blur();
   consultar(cnpj);
 });
@@ -1435,7 +1465,7 @@ function mostrarEu() {
   $('#cfgNomeInput').value = EU.nome || '';
   const papel = EU.admin ? 'Administrador' : 'Membro da equipe';
   $('#perfilPapel').textContent = papel; $('#cfgPapel').textContent = papel;
-  $('#cfgAbaEquipe').hidden = !EU.admin;
+  $('#cfgAbaEquipe').hidden = !EU.admin; $('#cfgAbaSaldo').hidden = !EU.admin;
 }
 
 // Menu do perfil
@@ -1455,7 +1485,8 @@ function abrirConfig(aba) {
 }
 function fecharConfig() { $('#config').hidden = true; }
 function trocarCfg(aba) {
-  if (aba === 'equipe' && !EU?.admin) aba = 'perfil';
+  if ((aba === 'equipe' || aba === 'saldo') && !EU?.admin) aba = 'perfil';
+  if (aba === 'saldo') { $('#saldoInput').value = SALDO?.configurado ? String(SALDO.valor.toFixed(2)).replace('.', ',') : ''; aviso($('#saldoMsg'), ''); setTimeout(() => $('#saldoInput').select(), 50); }
   document.querySelectorAll('.cfg-abas button').forEach((b) => b.classList.toggle('on', b.dataset.cfg === aba));
   document.querySelectorAll('[data-cfg-pane]').forEach((p) => (p.hidden = p.dataset.cfgPane !== aba));
   if (aba === 'equipe') carregarEquipe();
@@ -1553,6 +1584,38 @@ $('#eqLista').addEventListener('submit', async (e) => {
   } catch (err) { if (err.message !== 'login') toast(err.message); }
 });
 
+// ---------- saldo de créditos ----------
+let SALDO = null;
+function mostrarSaldo(s) {
+  if (s) SALDO = s;
+  s = SALDO;
+  const card = $('#saldoCard'), chip = $('#saldoChip');
+  if (!s || STATUS.modo !== 'producao' || (!s.configurado && !EU?.admin)) { card.hidden = chip.hidden = true; return; }
+  const cls = !s.configurado ? '' : s.acabou ? 'acabou' : s.baixo ? 'baixo' : '';
+  const det = !s.configurado ? 'Toque para informar o saldo'
+    : s.acabou ? 'Sem créditos para consultar' + (EU?.admin ? ': toque para recarregar' : '. Avise o administrador')
+    : (s.restantes != null ? `dá para ~${s.restantes} ${s.restantes === 1 ? 'consulta' : 'consultas'}` : '') + (s.baixo ? ' · saldo baixo' : '');
+  card.className = 'saldo ' + cls; card.hidden = false;
+  card.innerHTML = `<span class="dot ${cls === 'acabou' ? 'bad' : cls === 'baixo' ? 'warn' : 'ok'}"></span><span class="sv"><small>Saldo de créditos</small><b>${s.configurado ? brl(s.valor) : 'Não informado'}</b><em>${det}</em></span>`;
+  card.disabled = !EU?.admin; card.style.cursor = EU?.admin ? 'pointer' : 'default';
+  chip.className = 'saldo-chip ' + cls; chip.hidden = !s.configurado;
+  chip.innerHTML = s.acabou ? `${ic('alert')}<b>Sem créditos</b>` : `Saldo <b>${brl(s.valor)}</b>${s.restantes != null ? ` · ~${s.restantes} consultas` : ''}`;
+  $('#cfgAbaSaldo').hidden = !EU?.admin;
+}
+async function carregarSaldo() { try { mostrarSaldo(await (await api('/api/saldo')).json()); } catch {} }
+const abrirSaldo = () => { if (EU?.admin) { menu(false); abrirConfig('saldo'); } };
+$('#saldoCard').addEventListener('click', abrirSaldo);
+$('#saldoChip').addEventListener('click', abrirSaldo);
+$('#formSaldo').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    mostrarSaldo(await enviar('/api/saldo', 'PUT', { valor: $('#saldoInput').value }));
+    aviso($('#saldoMsg'), `Saldo salvo: ${brl(SALDO.valor)}. Cada consulta será descontada automaticamente.`, 'ok');
+    toast('Saldo atualizado');
+  } catch (err) { if (err.message !== 'login') aviso($('#saldoMsg'), err.message, 'erro'); }
+});
+setInterval(() => { if (EU && !document.hidden) carregarSaldo(); }, 60000);
+
 async function iniciar() {
   mostrar('vazio');
   let me;
@@ -1561,7 +1624,7 @@ async function iniciar() {
   try { STATUS = await (await api('/api/status')).json(); } catch {}
   $('#modo').innerHTML = { demo: '<span class="pill demo">Demonstração</span>', teste: '<span class="pill teste">Modo teste</span>', producao: '<span class="pill prod"><span class="dot ok"></span>Online</span>' }[STATUS.modo] || '';
   if (STATUS.modo === 'demo') $('#infoModo').textContent = 'Modo demonstração: dados de crédito fictícios';
-  carregarHistorico();
+  carregarHistorico(); carregarSaldo();
 }
 iniciar();
 </script>

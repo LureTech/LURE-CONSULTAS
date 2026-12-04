@@ -36,3 +36,24 @@ create table if not exists public.usuarios (
 
 alter table public.usuarios enable row level security;
 revoke all on public.usuarios from anon, authenticated;
+
+-- Saldo de créditos: o administrador informa o valor e cada consulta desconta o que foi cobrado.
+create table if not exists public.config (
+  chave          text primary key,
+  valor          jsonb not null default '{}'::jsonb,
+  atualizado_em  timestamptz not null default now()
+);
+alter table public.config enable row level security;
+revoke all on public.config from anon, authenticated;
+
+-- Desconta de forma atômica (duas consultas ao mesmo tempo não se atropelam).
+create or replace function public.gastar_saldo(v numeric)
+returns jsonb language sql security definer set search_path = public as $fn$
+  update public.config
+     set valor = jsonb_set(valor, '{valor}', to_jsonb(round(greatest(0, coalesce((valor->>'valor')::numeric, 0) - v), 2))),
+         atualizado_em = now()
+   where chave = 'saldo'
+  returning valor;
+$fn$;
+revoke all on function public.gastar_saldo(numeric) from public, anon, authenticated;
+grant execute on function public.gastar_saldo(numeric) to service_role;

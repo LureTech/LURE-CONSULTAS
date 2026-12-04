@@ -291,6 +291,52 @@ async function excluirHistorico(cnpj) {
   return removidas;
 }
 
+// ---------- Saldo de créditos ----------
+// O administrador informa o saldo; cada consulta desconta o que foi cobrado (cabeçalho x-request-cost).
+// Se o fornecedor responder "saldo insuficiente", o saldo vai a zero sozinho.
+const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
+const lerConfigArquivo = () => { try { return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')); } catch { return {}; } };
+function gravarConfigArquivo(c) {
+  if (!ARQUIVO_LOCAL) return;
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(CONFIG_FILE + '.tmp', JSON.stringify(c, null, 2)); fs.renameSync(CONFIG_FILE + '.tmp', CONFIG_FILE);
+}
+const SALDO_BAIXO = Number(process.env.SALDO_ALERTA) || 20;
+async function lerSaldo() {
+  if (bancoLigado) {
+    try { const l = await sb('config?select=valor&chave=eq.saldo'); return l[0]?.valor || null; }
+    catch (e) { console.error('  ⚠  Saldo: banco indisponível:', e.message); return null; }
+  }
+  return lerConfigArquivo().saldo || null;
+}
+async function definirSaldo(valor, quem) {
+  const s = { valor: Math.round(valor * 100) / 100, definido: Math.round(valor * 100) / 100, definido_em: new Date().toISOString(), definido_por: quem };
+  if (bancoLigado) await sb('config?on_conflict=chave', { method: 'POST', body: [{ chave: 'saldo', valor: s, atualizado_em: s.definido_em }], prefer: 'resolution=merge-duplicates,return=minimal' });
+  else if (ARQUIVO_LOCAL) gravarConfigArquivo({ ...lerConfigArquivo(), saldo: s });
+  else throw new Error('Sem banco configurado para guardar o saldo.');
+  return s;
+}
+async function gastarSaldo(v) {
+  if (!(v > 0)) return;
+  try {
+    if (bancoLigado) return await sb('rpc/gastar_saldo', { method: 'POST', body: { v } });
+    const c = lerConfigArquivo(); if (!c.saldo) return;
+    c.saldo.valor = Math.max(0, Math.round((c.saldo.valor - v) * 100) / 100); gravarConfigArquivo(c);
+  } catch (e) { console.error('  ⚠  Saldo não descontado:', e.message); }
+}
+async function zerarSaldo() {
+  const s = await lerSaldo();
+  if (s && s.valor > 0) await gastarSaldo(s.valor);
+}
+const precoConsulta = () => Math.round(ATIVAS.reduce((s, k) => s + PAGAS[k].preco, 0) * 100) / 100;
+async function resumoSaldo() {
+  const s = await lerSaldo();
+  if (!s) return { configurado: false, preco: precoConsulta() };
+  const preco = precoConsulta();
+  return { configurado: true, valor: s.valor, preco, restantes: preco ? Math.floor(s.valor / preco) : null,
+    baixo: s.valor < SALDO_BAIXO, acabou: preco > 0 && s.valor < preco, definido_em: s.definido_em, definido: s.definido };
+}
+
 // ---------- Usuários ----------
 const USERS_FILE = path.join(DATA_DIR, 'usuarios.json');
 const normEmail = (e) => String(e || '').trim().toLowerCase();
@@ -407,16 +453,31 @@ async function consultar(req, res, eu) {
     return res.end();
   }
 
-  // 2) Pagas + gratuitas em paralelo
+  // 2) Sem saldo: não chama as pagas (a Dabra recusaria) e avisa; as gratuitas seguem.
+  const pagar = modo() !== 'producao' || !(await resumoSaldo()).acabou;
+  const SEM_SALDO = 'Os créditos acabaram. Fale com o administrador para recarregar.';
+  if (!pagar) enviar({ tipo: 'aviso', erro: SEM_SALDO + ' Só os dados gratuitos foram consultados.' });
+
+  // 3) Pagas + gratuitas em paralelo
   await Promise.all([
+    ...(pagar ? [] : ATIVAS.map((k) => { resultados[k] = { ok: false, pulada: true, semSaldo: true, erro: SEM_SALDO }; })),
     ...Object.keys(PAGAS).filter((k) => !ATIVAS.includes(k)).map((k) => { resultados[k] = { ok: false, pulada: true, erro: 'Não consultado: desligado em CONSULTAS_PAGAS no .env' }; }),
-    ...ATIVAS.map((k) => [k, PAGAS[k]]).map(async ([k, c]) => etapa(k, { nome: c.nome, ...(await chamarDabra(c.slug, cnpj, cad.data?.uf)) })),
+    ...(pagar ? ATIVAS : []).map((k) => [k, PAGAS[k]]).map(async ([k, c]) => etapa(k, { nome: c.nome, ...(await chamarDabra(c.slug, cnpj, cad.data?.uf)) })),
     buscarInscricoes(cnpj).then((r) => etapa('inscricoes', r)),
     TRANSPARENCIA_KEY ? buscarSancoes(cnpj).then((r) => etapa('sancoes', r)) : (resultados.sancoes = { ok: false, semChave: true }),
     buscarLocalizacao(cad.data).then((r) => etapa('localizacao', r)),
   ]);
 
   const custo = Object.values(resultados).reduce((s, r) => s + (r.custo || 0), 0);
+  if (modo() === 'producao') {
+    await gastarSaldo(Math.round(custo * 100) / 100);
+    const semCredito = ATIVAS.map((k) => resultados[k]).filter((r) => r && (r.status === 402 || r.codigo === 'insufficient_balance'));
+    if (semCredito.length) {
+      await zerarSaldo();
+      for (const r of semCredito) { r.semSaldo = true; r.erro = SEM_SALDO; }
+      enviar({ tipo: 'aviso', erro: SEM_SALDO });
+    }
+  }
   const item = {
     cnpj, nome: cad.data?.razao_social || null, data: new Date().toISOString(), nivel: nivelRisco(resultados),
     custo: Math.round(custo * 100) / 100, modo: modo(), usuario: eu?.email || null, resultados,
@@ -424,7 +485,7 @@ async function consultar(req, res, eu) {
   if (Object.values(resultados).some((r) => r.ok)) {
     try { await salvarHistorico(item); } catch (e) { console.error('Histórico não salvo:', e.message); }
   }
-  enviar({ tipo: 'final', item });
+  enviar({ tipo: 'final', item, saldo: await resumoSaldo() });
   res.end();
 }
 
@@ -531,6 +592,14 @@ async function rotas(req, res) {
     const alvo = decodeURIComponent(url.pathname.split('/').pop());
     const item = await obterHistorico(alvo);
     return item ? json(res, 200, item) : json(res, 404, { erro: 'Não encontrado' });
+  }
+  if (url.pathname === '/api/saldo' && req.method === 'GET') return json(res, 200, await resumoSaldo());
+  if (url.pathname === '/api/saldo' && req.method === 'PUT') {
+    if (!eu.admin) return json(res, 403, { erro: 'Só administradores podem alterar o saldo.' });
+    const v = Number(String((await lerBody(req)).valor ?? '').replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+    if (!Number.isFinite(v) || v < 0 || v > 1e6) return json(res, 400, { erro: 'Valor inválido.' });
+    try { await definirSaldo(v, eu.email); } catch (e) { return json(res, 500, { erro: e.message }); }
+    return json(res, 200, await resumoSaldo());
   }
   if (url.pathname === '/api/consulta' && req.method === 'POST') return consultar(req, res, eu);
 

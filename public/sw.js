@@ -1,6 +1,6 @@
 // Service worker do Lure Consultas: deixa o app instalável e abre a tela mesmo sem internet.
 // Consultas (/api) sempre vão para a rede: nunca guardamos dado de cliente em cache.
-const VERSAO = 'lure-consultas-v2';
+const VERSAO = 'lure-consultas-v3';
 const SHELL = ['/', '/manifest.webmanifest', '/lure-logo-branco.png', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
